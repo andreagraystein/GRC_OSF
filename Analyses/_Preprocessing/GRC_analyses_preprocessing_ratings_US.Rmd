@@ -1,0 +1,114 @@
+---
+title: "GRC Analyses: Preprocessing - US Ratings Data"
+date: "`r Sys.Date()`"
+output: 
+  html_document:
+    toc: true
+    toc_float: true 
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
+```
+
+```{r}
+library(tidyverse)
+library(kableExtra)
+```
+
+```{r}
+data_raw <- read_csv("Data/raw_ratingsdata_US.csv")
+```
+
+```{r}
+data <- data_raw %>%
+  select(-c(start_date:landscape_agreement)) %>%
+  rename(ID = id) %>%
+  relocate(ID)
+```
+
+```{r}
+data_pivot <- data %>%
+  pivot_longer(!ID, names_to = "item", values_to = "rating", values_drop_na = TRUE) %>%
+  separate(item, into = c("scale", "stimulus"), sep = "_", extra = "merge") %>%
+  mutate(stimulus = str_replace(stimulus, "m14surp_o", "m15surp_o")) %>% # fix one miscoding of stimulus
+  mutate(scale = case_match(scale, "arousal" ~ "arousal_energy", "intensity" ~ "arousal_intensity", "motivation" ~ "approach_avoidance", "power" ~ "coping_potential", "positive" ~ "positivity", "rational" ~ "emotionality", "social" ~ "social_impact",  "angry" ~ "anger", "calmness" ~ "calm", "surprising" ~ "surprise", .default = scale)) %>%
+  mutate(scale = factor(scale, levels = c("valence", "positivity", "negativity", "arousal_energy", "arousal_intensity", "approach_avoidance", "coping_potential", "novelty", "emotionality", "social_impact", "anger", "calm", "disgust", "excitement", "fear", "happiness", "sadness", "surprise"))) %>%
+  mutate(rating = rating - 4) # center ratings around 0 for faster interpretation
+```
+
+```{r}
+data_summary <- data_pivot %>%
+  group_by(scale, stimulus) %>%
+  summarize(mean = mean(rating), sd = sd(rating)) %>%
+  ungroup()
+```
+
+```{r}
+data_means <- data_summary %>%
+  select(-c(sd)) %>%
+  pivot_wider(names_from = stimulus, values_from = mean)
+```
+
+```{r}
+# extract face names for difference score calculations
+facenames <- data_means %>%
+  select(-c(scale)) %>%
+  relocate(sort(names(.))) %>%
+  names()
+```
+
+
+```{r}
+data_diffs <- data.frame(scale = factor(), pair = factor(), difference = numeric())
+
+for (n_face1 in 1:length(facenames)) {
+    for (n_face2 in 1:length(facenames)) {
+     if (n_face1 >= n_face2) {
+    }
+    else {
+      face1 = facenames[[n_face1]]
+      face2 = facenames[[n_face2]]
+      
+      data_mini <- data_means %>% select(scale, eval(parse(text = paste0("face1"))), eval(parse(text = paste0("face2")))) %>%
+        mutate(difference = abs(eval(parse(text = paste0(face1))) - eval(parse(text = paste0(face2))))) %>%
+        mutate(pair = paste0(substring(eval(parse(text = paste0("face1"))), 4), "__", substring(eval(parse(text = paste0("face2"))),4))) %>%
+        select(scale, pair, difference)
+      
+      data_diffs <- rbind(data_diffs, data_mini)
+    }
+  }
+}
+```
+
+## Exports
+
+```{r}
+data_ratings <- data_diffs %>%
+  pivot_wider(names_from = scale, values_from = difference)
+```
+
+Confirmation that all pairs included - should be 153:
+```{r}
+nrow(data_ratings)
+```
+
+```{r}
+data_survey <- data_pivot %>%
+  mutate(stimulus = substring(stimulus, 4))
+```
+
+
+```{r, eval = FALSE}
+write_csv(data_ratings, "../USEC_USr/Data/ratingsdata_US.csv")
+write_csv(data_ratings, "../USMC_USr/Data/ratingsdata_US.csv")
+write_csv(data_ratings, "../USAD_USr/Data/ratingsdata_US.csv")
+write_csv(data_ratings, "../CHEC_USr/Data/ratingsdata_US.csv")
+write_csv(data_ratings, "../CHMC_USr/Data/ratingsdata_US.csv")
+write_csv(data_ratings, "../CHAD_USr/Data/ratingsdata_US.csv")
+```
+
+```{r, eval = FALSE}
+write_csv(data_survey, "../_Norming/Data/surveydata_US.csv")
+```
+

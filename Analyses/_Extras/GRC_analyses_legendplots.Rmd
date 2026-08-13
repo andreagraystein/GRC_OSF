@@ -1,0 +1,79 @@
+---
+title: "GRC Analyses: Plot Legends"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = TRUE, warning = TRUE)
+```
+
+---
+
+```{r}
+label = "USEC_USr"
+```
+
+```{r}
+sample_label = "American, Early Childhood"
+```
+
+---
+
+```{r}
+library(knitr)
+library(tidyverse)
+library(brms)
+library(bayestestR)
+library(ggdist)
+library(jtools)
+library(cowplot)
+library(kableExtra)
+library(writexl)
+```
+
+```{r}
+load(paste0("../US_Norms/USEC_USr/Environments/GRC_renviron_", label, "_models.RData"))
+```
+
+```{r}
+list_models <- list("Valence-Only Model" = model_VO, "Evaluative Space Model" = model_ES, "Affective Circumplex-Energy Model" = model_AC_e, "Affective Circumplex-Intensity Model" = model_AC_i,  "Motivational Dimensional-Energy Model" = model_MD_e, "Motivational Dimensional-Intensity Model" = model_MD_i, "Componential Appraisal-Energy Model" = model_CA_e, "Componential Appraisal-Intensity Model" = model_CA_i, "3D Mind-3D Model" = model_3D_3, "3D Mind-2D Model" = model_3D_2, "Emotion Constructs Model" = model_ECs)
+```
+
+```{r}
+plot_colors <- c("valence" = "#EB1E2CFF", "positivity" = "#FD6F30FF", "negativity" = "#F9A729FF", "arousal-intensity" = "#F9D23CFF", "arousal-energy" = "#F9D23CFF", "approach-avoidance motivation" = "#5FBB68FF", "coping potential" ="#64CDCCFF", "novelty" = "#6BB0FF", "social impact" = "#A4A4D5FF", "emotionality" = "#BBC9E5FF", "anger" = "#EB1E2CFF", "sadness" = "#F9A729FF", "calm" = "#F9D23CFF", "disgust" = "#5FBB68FF", "fear" ="#64CDCCFF", "surprise" = "#6BB0FF", "excitement" = "#A4A4D5FF", "happiness" = "#BBC9E5FF")
+```
+
+```{r}
+for (name in names(list_models)) {
+print(paste0(name, ":"))  
+filename = str_replace_all(name, " ", "_")
+
+posts <- data.frame(list_models[[name]]) %>%
+  select(starts_with("b_")) %>%
+  pivot_longer(everything(), names_to = "parameter", values_to = "draw") %>%
+  mutate(parameter = str_remove_all(parameter, "b_")) %>%
+filter(parameter != "Intercept") %>%
+mutate(parameter_clean = case_match(parameter, "arousal_energy" ~ "arousal-energy","arousal_intensity" ~ "arousal-intensity", "approach_avoidance" ~ "approach-avoidance motivation", "coping_potential" ~ "coping potential", "social_impact" ~ "social impact", "emotionality" ~ "emotionality", .default = parameter)) %>%
+  mutate(parameter_clean = factor(parameter_clean, levels = c("valence", "positivity", "negativity", "arousal-intensity", "arousal-energy", "approach-avoidance motivation", "coping potential", "novelty",  "social impact", "emotionality", "anger", "sadness", "calm", "disgust", "fear", "surprise", "excitement", "happiness"))) %>%
+  arrange(parameter_clean) %>%
+  group_by(parameter_clean) %>%
+  mutate(dim_num = cur_group_id()) %>%
+  ungroup() 
+
+legend_plot <- ggplot(posts, aes(x = draw, fill = parameter_clean, y = dim_num)) +
+  stat_slab(.width = 0.95, point_interval = "mean_hdi") +
+  scale_fill_manual(values = plot_colors) +
+  theme_apa(legend.pos = "bottom") +
+  theme(plot.title = element_text(size = 14, face = "plain", hjust = .5), plot.title.position = "plot", axis.title.x = element_text(size = 12), axis.title.y = element_text (size = 12), axis.text.x = element_text(size = 10), axis.text.y = element_blank(), axis.ticks.y = element_blank(), legend.text = element_text(size = 12))
+
+legend <- get_legend(legend_plot)
+ggdraw(legend)
+
+ggsave(paste0("Legends/tiff/legend_", filename, ".tiff"), height = .5, width = 6.5, units = "in", create.dir = TRUE)
+
+ggsave(paste0("Legends/svg/legend_", filename, ".svg"), height = .5, width = 6.5, units = "in", create.dir = TRUE)
+
+}
+```

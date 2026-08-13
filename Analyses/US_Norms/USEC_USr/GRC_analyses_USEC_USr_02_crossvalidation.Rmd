@@ -1,0 +1,272 @@
+---
+title: "GRC Analyses: US Early Childhood Sample, US Ratings Data - Model Cross-Validation"
+date: "`r Sys.Date()`"
+output: 
+  html_document:
+    toc: true
+    toc_float: true 
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = TRUE, warning = TRUE)
+options(mc.cores = 5)
+options(future.globals.maxSize = 10000 * 1024^2)
+```
+
+```{r}
+library(tidyverse)
+library(brms)
+library(future)
+```
+
+```{r}
+load("Environments/GRC_renviron_USEC_USr_models.RData")
+```
+
+```{r}
+set.seed(12345)
+folds <- loo::kfold_split_grouped(K = 10, x = data$ID)
+```
+
+```{r}
+saveRDS(folds, file = "../_Folds/USEC_folds.rds")
+```
+
+
+## Valence-Only Model
+```{r}
+plan(multisession, workers = 5)
+```
+
+```{r}
+gcv_VO <- kfold(model_VO, folds = folds)
+print(gcv_VO)
+```
+
+```{r}
+rm(model_VO)
+```
+
+```{r}
+save.image("Environments/GRC_renviron_USEC_USr_cv.RData")
+```
+
+## Affective Circumplex Model - Arousal as Energy
+```{r}
+plan(multisession, workers = 5)
+```
+
+```{r}
+gcv_AC_e <- kfold(model_AC_e, folds = folds)
+print(gcv_AC_e)
+```
+
+```{r}
+plan(sequential)
+```
+
+```{r}
+rm(model_AC_e)
+```
+
+```{r}
+save.image("Environments/GRC_renviron_USEC_USr_cv.RData")
+```
+
+## Affective Circumplex Model - Arousal as Intensity
+```{r}
+plan(multisession, workers = 5)
+```
+
+```{r}
+gcv_AC_i <- kfold(model_AC_i, folds = folds)
+print(gcv_AC_i)
+```
+
+```{r}
+plan(sequential)
+```
+
+```{r}
+rm(model_AC_i)
+```
+
+```{r}
+save.image("Environments/GRC_renviron_USEC_USr_cv.RData")
+```
+
+## Evaluative Space Model
+```{r}
+plan(multisession, workers = 5)
+```
+
+```{r}
+gcv_ES <- kfold(model_ES, folds = folds)
+print(gcv_ES)
+```
+
+```{r}
+plan(sequential)
+```
+
+```{r}
+rm(model_ES)
+```
+
+```{r}
+save.image("Environments/GRC_renviron_USEC_USr_cv.RData")
+```
+
+## Motivational Dimensional Model - Arousal as Energy
+```{r}
+plan(multisession, workers = 5)
+```
+
+```{r}
+gcv_MD_e <- kfold(model_MD_e, folds = folds)
+print(gcv_MD_e)
+```
+
+```{r}
+plan(sequential)
+```
+
+```{r}
+rm(model_MD_e)
+```
+
+```{r}
+save.image("Environments/GRC_renviron_USEC_USr_cv.RData")
+```
+
+## Motivational Dimensional Model - Arousal as Intensity
+```{r}
+plan(multisession, workers = 5)
+```
+
+```{r}
+gcv_MD_i <- kfold(model_MD_i, folds = folds)
+print(gcv_MD_i)
+```
+
+```{r}
+plan(sequential)
+```
+
+```{r}
+rm(model_MD_i)
+```
+
+```{r}
+save.image("Environments/GRC_renviron_USEC_USr_cv.RData")
+```
+
+## Componential Appraisal Model - Arousal as Energy
+```{r}
+plan(multisession, workers = 5)
+```
+
+```{r}
+gcv_CA_e <- kfold(model_CA_e, folds = folds)
+print(gcv_CA_e)
+```
+
+```{r}
+plan(sequential)
+```
+
+```{r}
+rm(model_CA_e)
+```
+
+```{r}
+save.image("Environments/GRC_renviron_USEC_USr_cv.RData")
+```
+
+## Componential Appraisal Model - Arousal as Intensity
+```{r}
+plan(multisession, workers = 5)
+```
+
+```{r}
+gcv_CA_i <- kfold(model_CA_i, folds = folds)
+print(gcv_CA_i)
+```
+
+```{r}
+plan(sequential)
+```
+
+```{r}
+rm(model_CA_i)
+```
+
+```{r}
+save.image("Environments/GRC_renviron_USEC_USr_cv.RData")
+```
+
+## 3D Mind Model - 3 Dimensions
+```{r}
+plan(multisession, workers = 5)
+```
+
+```{r}
+gcv_3D_3 <- kfold(model_3D_3, folds = folds)
+print(gcv_3D_3)
+```
+
+```{r}
+plan(sequential)
+```
+
+```{r}
+rm(model_3D_3)
+```
+
+```{r}
+save.image("Environments/GRC_renviron_USEC_USr_cv.RData")
+```
+
+## 3D Mind Model - 2 Dimensions
+```{r}
+plan(multisession, workers = 5)
+```
+
+```{r}
+gcv_3D_2 <- kfold(model_3D_2, folds = folds)
+print(gcv_3D_2)
+```
+
+```{r}
+plan(sequential)
+```
+
+```{r}
+rm(model_3D_2)
+```
+
+```{r}
+save.image("Environments/GRC_renviron_USEC_USr_cv.RData")
+```
+
+## Emotion Constructs Model
+```{r}
+plan(multisession, workers = 5)
+```
+
+```{r}
+gcv_ECs <- kfold(model_ECs, folds = folds)
+print(gcv_ECs)
+```
+
+```{r}
+plan(sequential)
+```
+
+```{r}
+rm(model_ECs)
+```
+
+```{r}
+save.image("Environments/GRC_renviron_USEC_USr_cv.RData")
+```

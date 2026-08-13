@@ -1,0 +1,79 @@
+---
+title: "GRC Analyses: US Middle Childood Sample, US Ratings Data - Supplemental Results"
+date: "`r Sys.Date()`"
+output: 
+  html_document:
+    toc: true
+    toc_float: true 
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = TRUE, warning = TRUE)
+```
+
+---
+
+```{r}
+label = "USMC_USr"
+```
+
+---
+
+```{r}
+library(knitr)
+library(tidyverse)
+library(brms)
+library(bayestestR)
+library(ggdist)
+library(jtools)
+library(cowplot)
+library(kableExtra)
+library(writexl)
+```
+
+```{r}
+load(paste0("Environments/GRC_renviron_", label, "_supp.RData"))
+```
+
+
+## Model Comparisons
+
+### Valence + Arousal-Intensity + Novelty vs. Valence + Arousal-Intensity
+```{r}
+data_compare_VIN <- data.frame(loo_compare(gcv_VIN, gcv_AC_i)) %>%
+  rownames_to_column("model") %>%
+  mutate(zscore_diff = elpd_diff/se_diff) %>%
+  mutate(diff_kfoldic = -2*elpd_diff, se_diff_kfoldic = 2*se_diff) %>%
+  mutate(best_model = case_when((zscore_diff < -2 & elpd_diff < -4) ~ "no", (zscore_diff < -1 & zscore_diff >= -2 & elpd_diff < -4) ~ "maybe", (zscore_diff > -1 | elpd_diff > -4) ~ "yes")) %>%
+  mutate(model = str_replace(model, "model_VIN", "valence + arousal-intensity + novelty")) %>%
+  mutate(model = str_replace(model, "model_AC_i", "valence + arousal-intensity"))
+```
+
+```{r}
+data_compare_VIN %>%
+  select(c(model, elpd_kfold, se_elpd_kfold, elpd_diff, se_diff, zscore_diff, best_model)) %>%
+  mutate(across(where(is.numeric), ~round(.x,2))) %>%
+  kable() %>%
+  kable_styling()
+```
+
+### Valence + Novelty vs. Valence
+
+```{r}
+data_compare_VN <- data.frame(loo_compare(gcv_VN, gcv_VO)) %>%
+  rownames_to_column("model") %>%
+  mutate(zscore_diff = elpd_diff/se_diff) %>%
+  mutate(diff_kfoldic = -2*elpd_diff, se_diff_kfoldic = 2*se_diff) %>%
+  mutate(best_model = case_when((zscore_diff < -2 & elpd_diff < -4) ~ "no", (zscore_diff < -1 & zscore_diff >= -2 & elpd_diff < -4) ~ "maybe", (zscore_diff > -1 | elpd_diff > -4) ~ "yes")) %>%
+  mutate(model = str_replace(model, "model_VN", "valence + novelty")) %>%
+  mutate(model = str_replace(model, "model_VO", "valence"))
+```
+
+```{r}
+data_compare_VN %>%
+  select(c(model, elpd_kfold, se_elpd_kfold, elpd_diff, se_diff, zscore_diff, best_model)) %>%
+  mutate(across(where(is.numeric), ~round(.x,2))) %>%
+  kable() %>%
+  kable_styling()
+```
+

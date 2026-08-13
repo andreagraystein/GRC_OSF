@@ -1,0 +1,116 @@
+---
+title: "GRC Analyses: Preprocessing - US Middle Childhood Sorts"
+date: "`r Sys.Date()`"
+output: 
+  html_document:
+    toc: true
+    toc_float: true 
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = TRUE, message = TRUE)
+```
+
+```{r}
+library(tidyverse)
+```
+
+```{r}
+data_raw <- read_csv("Data/raw_sortdata_USMC.csv")
+```
+
+```{r}
+data <- data_raw %>%
+  drop_na(starts_with("pos")) %>% # remove participants who did not complete sort
+  mutate(ID = as.factor(ID)) %>%
+  select(ID, age, sort(names(.)), starts_with("pos"))
+```
+
+```{r}
+# calculate maximum possible distance on grid
+max_dist = sqrt((372.5+372.5)^2 + (643.5+643.5)^2)
+```
+
+```{r}
+# extract face names for distance calculations
+facenames <- data %>%
+  select(starts_with("posX_")) %>%
+  names() %>%
+  str_remove("posX_")
+```
+
+```{r}
+# calculate distances between face pairs as fractions of maximum possible distance
+
+for (n_face1 in 1:length(facenames)) {
+  for (n_face2 in 1:length(facenames)) {
+    if (n_face1 >= n_face2) {
+      
+    }
+    else {
+      face1 = facenames[[n_face1]]
+      face2 = facenames[[n_face2]]
+      colname = paste0(substring(face1, 4), "__", substring(face2, 4))
+      
+      data_mini <- data %>% select(ID, ends_with(eval(parse(text = paste0("face1")))), ends_with(eval(parse(text = paste0("face2"))))) %>%
+      mutate(distance = sqrt((eval(parse(text = paste0("posX_", face1))) - eval(parse(text = paste0("posX_", face2))))^2 + (eval(parse(text = paste0("posY_", face1))) - eval(parse(text = paste0("posY_", face2))))^2)/max_dist) %>%
+        select(ID, distance)
+      
+      colnames(data_mini) <- c("ID", paste0(colname))
+      
+      data <- left_join(data, data_mini, by = "ID")
+    }
+  }
+}
+```
+
+## Sample Size
+
+N Run:
+```{r}
+n_run = nrow(data_raw)
+print(n_run)
+```
+
+N Usable:
+```{r}
+n_use = nrow(data)
+print(n_use)
+```
+
+N Excluded:
+```{r}
+n_NA = n_run - n_use
+print(n_NA)
+```
+
+## Ages
+```{r}
+data %>%
+  summarize(mean = mean(age), sd = sd(age)) %>%
+  mutate(across(where(is.numeric), ~round(.x,2)))
+```
+
+## Exports
+```{r}
+data_sorts <- data %>%
+  select(ID, fear_c__ang_o:surp_o__sad_o) %>%
+  pivot_longer(-ID, names_to = "pair", values_to = "distance") %>%
+  mutate(ID = as.factor(ID))
+```
+
+Confirmation that all pairs included - should be 153:
+```{r}
+nrow(data_sorts)/n_use
+```
+
+Confirmation that all participants included:
+```{r}
+nrow(data_sorts)/153
+```
+
+```{r, eval = FALSE}
+write_csv(data_sorts, "../USMC_USr/Data/sortdata_USMC.csv")
+write_csv(data_sorts, "../USMC_CHr/Data/sortdata_USMC.csv")
+```
+

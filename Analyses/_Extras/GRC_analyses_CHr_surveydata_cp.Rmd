@@ -1,0 +1,335 @@
+---
+title: "GRC Analyses: Chinese Ratings Data - Survey Results"
+date: "`r Sys.Date()`"
+output: 
+  html_document:
+    toc: true
+    toc_float: true 
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+```
+
+```{r}
+library(tidyverse)
+library(knitr)
+library(kableExtra)
+library(corrplot)
+library(jtools)
+library(psych)
+library(writexl)
+```
+
+
+```{r}
+data <- read_csv("Data/surveydata_CH.csv") %>%
+  mutate(scale = fct_relevel(scale,  "valence", "positivity", "negativity", "arousal_energy", "arousal_intensity", "approach_avoidance", "coping_potential", "novelty", "emotionality", "social_impact", "anger", "calm", "disgust", "excitement", "fear", "happiness", "sadness", "surprise"))
+```
+
+```{r}
+data_means <- data %>%
+  group_by(scale, stimulus) %>%
+  summarize(mean = mean(rating)) %>%
+  ungroup()
+```
+
+```{r}
+data_bystim <- data_means %>%
+  pivot_wider(names_from = scale, values_from = mean)
+
+data_byscale <- data_means %>%
+  pivot_wider(names_from = stimulus, values_from = mean)
+```
+
+```{r}
+data_irr <- data %>%
+  pivot_wider(names_from = ID, values_from = rating)
+```
+
+
+## Sample Size
+
+Number of Respondents:
+```{r}
+n_respondents <- length(unique(data$ID))
+print(n_respondents)
+```
+
+Mean Respondents per Dimension
+```{r}
+n_perdim <- n_respondents*3/18 # each respondent rated stimuli across 3 dimensions, distributed across 18 dimensions total 
+print(round(n_perdim, 2))
+```
+
+Distribution of Respondents per Dimension:
+```{r}
+data_respondents <- data %>%
+  select(-c(stimulus, rating)) %>%
+  unique() %>%
+  group_by(scale) %>%
+  summarize(n = n())
+```
+
+```{r}
+data_respondents %>%
+  kable() %>%
+  kable_styling(full_width = FALSE)
+```
+
+Minimum Respondents per Dimension:
+```{r}
+n_min = min(data_respondents$n)
+print(n_min)
+```
+
+Maximum Respondents per Dimension:
+```{r}
+n_max = max(data_respondents$n)
+print(n_max)
+```
+
+## Inter-Rater Reliability
+```{r}
+list_scales <- c("valence", "positivity", "negativity", "arousal_energy", "arousal_intensity", "approach_avoidance", "coping_potential", "novelty", "emotionality", "social_impact", "anger", "calm", "disgust", "excitement", "fear", "happiness", "sadness", "surprise")
+```
+
+```{r, results = 'asis'}
+data_ICCs = data.frame(dimension = character(), ICC = numeric(), lower_bound = numeric(), upper_bound = numeric())
+
+for (dim in list_scales) {
+  
+  d <- data_irr %>%
+    filter(scale == dim) %>%
+    select_if(function(x) !all(is.na(x))) %>%
+    select(-c(scale, stimulus))
+  
+  d_ICC <- ICC(d)$results %>%
+    filter(type == "ICC2k") %>%
+    mutate(across(where(is.numeric), ~round(.x,2))) %>%
+    rename(lower_bound = `lower bound`, upper_bound = `upper bound`)
+
+  d_ICC %>%
+    kable(caption = dim, row.names = FALSE) %>%
+    kable_styling() %>%
+    print()
+  
+  ICC <- d_ICC %>%
+    select(ICC, lower_bound, upper_bound) %>%
+    mutate(dimension = dim) %>%
+    relocate(dimension) %>%
+    remove_rownames()
+  
+  data_ICCs <- rbind(data_ICCs, ICC)
+  
+}
+```
+
+## Spread of Norms Across Stimuli
+```{r}
+data_stats <- data_bystim %>%
+  summarize(across(where(is.numeric), list("_mean" = mean, "_sd" = sd, "_min" = min, "_max" = max))) %>%
+  pivot_longer(cols = everything(), names_sep = "__", names_to = c("scale", "stat"), values_to = "value") %>%
+  pivot_wider(names_from = "stat", values_from = "value") %>%
+  mutate(range = max - min) %>%
+  relocate(scale, mean, sd, min, max, range)
+
+data_stats %>%
+  mutate(across(where(is.numeric), ~round(.x,2))) %>%
+  arrange(desc(sd)) %>%
+  kable() %>%
+  kable_styling()
+```
+
+```{r}
+ggplot(data_means, aes(x = mean)) +
+  facet_wrap(vars(scale)) +
+  geom_histogram(binwidth = 1, center = 0) +
+  theme_apa()
+```
+
+```{r}
+data_scalesum <- left_join(data_byscale, data_stats) %>%
+  select(-c(range, min, max)) %>%
+  mutate(across(where(is.numeric), ~round(.x,1))) %>%
+  rename_with(~str_replace_all(.x, "_c", "-closed")) %>%
+  rename_with(~str_replace_all(.x, "_o", "-open")) %>%
+  rename_with(~str_replace_all(.x, "ang-", "anger-")) %>%
+  rename_with(~str_replace_all(.x, "disg-", "disgust-")) %>%
+  rename_with(~str_replace_all(.x, "disg-", "disgust-")) %>%
+  rename_with(~str_replace_all(.x, "exc-", "excitement-")) %>%
+  rename_with(~str_replace_all(.x, "hap-", "happiness-")) %>%
+  rename_with(~str_replace_all(.x, "neut-", "neutrality-")) %>%
+  rename_with(~str_replace_all(.x, "sad-", "sadness-")) %>%
+  rename_with(~str_replace_all(.x, "surp-", "surprise-")) %>%
+  rename_with(~str_to_sentence(.x))
+```
+
+
+## Correlation Matrices
+
+```{r}
+data_bystim_dim <- data_bystim %>%
+  select(valence, positivity, negativity, arousal_energy, arousal_intensity, approach_avoidance, coping_potential, novelty, emotionality, social_impact)
+
+data_bystim_con <- data_bystim %>%
+  select(anger, calm, disgust, excitement, fear, happiness, sadness, surprise)
+```
+
+```{r}
+corrplot(cor(data_bystim %>% select(-stimulus)), method = "number", type = "full", cl.pos = "n", tl.col = "black", diag = F, addCoefasPercent = TRUE)
+```
+
+```{r}
+corrplot(cor(data_bystim_dim), method = "number", type = "full", cl.pos = "n", tl.col = "black", diag = F, addCoefasPercent = TRUE)
+```
+
+```{r}
+corrplot(cor(data_bystim_con), method = "number", type = "full", cl.pos = "n", tl.col = "black", diag = F, addCoefasPercent = TRUE, order = "AOE")
+```
+
+```{r}
+corrplot(cor(data_bystim_dim, data_bystim_con), method = "number", cl.pos = "n", tl.col = "black", addCoefasPercent = TRUE)
+```
+
+## Factor Analysis
+
+```{r}
+screeplot(princomp(data_bystim_dim), type = "lines")
+```
+
+```{r}
+factanal(data_bystim_dim, factors = 2)
+```
+
+```{r}
+factanal(data_bystim_dim, factors = 3)
+```
+
+```{r}
+factanal(data_bystim_dim, factors = 4)
+```
+
+
+```{r}
+screeplot(princomp(data_bystim_con), type = "lines")
+```
+
+```{r}
+factanal(data_bystim_con, factors = 2)
+```
+
+```{r}
+factanal(data_bystim_con, factors = 3)
+```
+
+```{r}
+factanal(data_bystim_con, factors = 4)
+```
+
+## Coping Potential Analyses
+
+### Correlations Across All Stimuli
+
+```{r}
+corrplot(cor(data_bystim %>% select(coping_potential, valence, arousal_intensity, novelty)), method = "number", type = "full", cl.pos = "n", tl.col = "black", diag = F, addCoefasPercent = TRUE)
+```
+
+```{r}
+ggplot(data_bystim, aes(x = valence, y = coping_potential, label = stimulus)) +
+  geom_text() +
+  geom_smooth(method = "lm", se = FALSE, linetype = "dotted", color = "black") +
+  theme_apa() +
+  theme(aspect.ratio = 1)
+```
+
+```{r}
+ggplot(data_bystim, aes(x = arousal_intensity, y = coping_potential, label = stimulus)) +
+  geom_text() +
+  geom_smooth(method = "lm", se = FALSE, linetype = "dotted", color = "black") +
+  theme_apa() +
+  theme(aspect.ratio = 1)
+```
+
+```{r}
+ggplot(data_bystim, aes(x = novelty, y = coping_potential, label = stimulus)) +
+  geom_text() +
+  geom_smooth(method = "lm", se = FALSE, linetype = "dotted", color = "black") +
+  theme_apa() +
+  theme(aspect.ratio = 1)
+```
+
+
+### Correlations Within Positive Valenced, High Coping Potential Cluster
+
+```{r}
+data_bystim_pos <- data_bystim %>%
+  filter(coping_potential > 0)
+```
+
+```{r}
+corrplot(cor(data_bystim_pos %>% select(coping_potential, valence, arousal_intensity, novelty)), method = "number", type = "full", cl.pos = "n", tl.col = "black", diag = F, addCoefasPercent = TRUE)
+```
+
+
+```{r}
+ggplot(data_bystim_pos, aes(x = valence, y = coping_potential, label = stimulus)) +
+  geom_text() +
+  geom_smooth(method = "lm", se = FALSE, linetype = "dotted", color = "black") +
+  theme_apa() +
+  theme(aspect.ratio = 1)
+```
+
+```{r}
+ggplot(data_bystim_pos, aes(x = arousal_intensity, y = coping_potential, label = stimulus)) +
+  geom_text() +
+  geom_smooth(method = "lm", se = FALSE, linetype = "dotted", color = "black") +
+  theme_apa() +
+  theme(aspect.ratio = 1)
+```
+
+```{r}
+ggplot(data_bystim_pos, aes(x = novelty, y = coping_potential, label = stimulus)) +
+  geom_text() +
+  geom_smooth(method = "lm", se = FALSE, linetype = "dotted", color = "black") +
+  theme_apa() +
+  theme(aspect.ratio = 1)
+```
+
+
+### Correlations Within Negative Valence, Low Coping Potential Cluster
+```{r}
+data_bystim_neg <- data_bystim %>%
+  filter(coping_potential < 0)
+```
+
+```{r}
+corrplot(cor(data_bystim_neg %>% select(coping_potential, valence, arousal_intensity, novelty)), method = "number", type = "full", cl.pos = "n", tl.col = "black", diag = F, addCoefasPercent = TRUE)
+```
+
+
+```{r}
+ggplot(data_bystim_neg, aes(x = valence, y = coping_potential, label = stimulus)) +
+  geom_text() +
+  geom_smooth(method = "lm", se = FALSE, linetype = "dotted", color = "black") +
+  theme_apa() +
+  theme(aspect.ratio = 1)
+```
+
+```{r}
+ggplot(data_bystim_neg, aes(x = arousal_intensity, y = coping_potential, label = stimulus)) +
+  geom_text() +
+  geom_smooth(method = "lm", se = FALSE, linetype = "dotted", color = "black") +
+  theme_apa() +
+  theme(aspect.ratio = 1)
+```
+
+```{r}
+ggplot(data_bystim_neg, aes(x = novelty, y = coping_potential, label = stimulus)) +
+  geom_text() +
+  geom_smooth(method = "lm", se = FALSE, linetype = "dotted", color = "black") +
+  theme_apa() +
+  theme(aspect.ratio = 1)
+```
+
+`
