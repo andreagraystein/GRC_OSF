@@ -1,5 +1,4 @@
-<<<<<<< HEAD
-# Code for: How Humans Organize and Differentiate the Emotions of Others
+# Analyses for: How Humans Organize and Differentiate the Emotions of Others
 
 ### File Naming Conventions
 * **CHEC**: analysis in Chinese early childhood sample
@@ -10,7 +9,6 @@
 * **USAD**: analysis in US adult sample
 * **CHr**: uses Chinese stimulus norms
 * **USr**: uses US stimulus norms
-
 
 ### Folder Structure
 - **\_Preprocessing**: contains files for pre-processing data (both sort data & stimulus norming survey data)
@@ -36,6 +34,3 @@ Each analysis folder contains:
   - Model diagnostics
   - Model comparison results (see Results -> Model Comparison in the manuscript)
   - Model fixed effect estimates & their distributions (see Results -> Contributions of Individual Affective Dimensions in the manuscript)
-=======
-
->>>>>>> 631d3382cbbffe48efb09703a7c4033ba2215202
