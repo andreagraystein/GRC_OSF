@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Code for: How Humans Organize and Differentiate the Emotions of Others
 
 ### File Naming Conventions
@@ -35,3 +36,6 @@ Each analysis folder contains:
   - Model diagnostics
   - Model comparison results (see Results -> Model Comparison in the manuscript)
   - Model fixed effect estimates & their distributions (see Results -> Contributions of Individual Affective Dimensions in the manuscript)
+=======
+
+>>>>>>> 631d3382cbbffe48efb09703a7c4033ba2215202
